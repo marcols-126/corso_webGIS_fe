@@ -50,7 +50,7 @@ map.on("load", () => {
   map.addSource("poi", {
     type: "geojson",
     data: poiUrl,
-    promoteId: "id",
+    generateId: true,
   });
 
   // === LAYER: la rappresentazione visiva (cerchi data-driven) ===
@@ -90,7 +90,71 @@ map.on("load", () => {
         "#94A3B8", // default per categorie sconosciute
       ],
       "circle-stroke-color": "#FFFFFF",
-      "circle-stroke-width": 2,
+      "circle-stroke-width": [
+        "case",
+        ["boolean", ["feature-state", "hover"], false],
+        4,
+        2,
+      ],
     },
+  });
+
+  // === EVENTI - hover/cursore sui POI ===
+  let hoveredId = null;
+
+  map.on("mouseenter", "poi-circle", () => {
+    map.getCanvas().style.cursor = "pointer";
+  });
+
+  map.on("mousemove", "poi-circle", (e) => {
+    if (hoveredId !== null) {
+      map.setFeatureState({ source: "poi", id: hoveredId }, { hover: false });
+    }
+
+    hoveredId = e.features[0].id;
+
+    map.setFeatureState({ source: "poi", id: hoveredId }, { hover: true });
+  });
+
+  map.on("mouseleave", "poi-circle", () => {
+    map.getCanvas().style.cursor = "";
+
+    if (hoveredId !== null) {
+      map.setFeatureState({ source: "poi", id: hoveredId }, { hover: false });
+    }
+
+    hoveredId = null;
+  });
+
+  // === EVENTI — click → popup ===
+  map.on("click", "poi-circle", (e) => {
+    const feature = e.features[0];
+    // .slice() crea una COPIA delle coordinate.
+    // Trabocchetto MapLibre: senza, modifiche successive farebbero spostare il popup.
+    const coords = feature.geometry.coordinates.slice();
+    const p = feature.properties;
+
+    new maplibregl.Popup({ closeButton: true, maxWidth: "300px" })
+      .setLngLat(coords)
+      .setHTML(
+        `
+        <h3 style="margin: 0 0 8px; color: #21295C">${p.name}</h3>
+        <p style="margin: 0 0 6px; font-size: 11px; color: #64748B; text-transform: uppercase; letter-spacing: 1px">${p.category}</p>
+        <p style="margin: 0; font-size: 13px; color: #1E293B">${p.description}</p>
+      `,
+      )
+      .addTo(map);
+  });
+
+  // === BOTTONE VISTA 3D — fuori da map.on('load') ===
+  // flyTo combina center, zoom, pitch, bearing in una singola animazione fluida
+  document.getElementById("btn-3d").addEventListener("click", () => {
+    map.flyTo({
+      center: [11.8761, 45.3989], // Prato della Valle [lon, lat]
+      zoom: 17,
+      pitch: 60, // inclinazione: 0=verticale, 60=quasi orizzontale
+      bearing: -30, // rotazione gradi: 0=nord in alto, -30=ruota a sx
+      duration: 2000, // 2 secondi di animazione
+    });
   });
 });

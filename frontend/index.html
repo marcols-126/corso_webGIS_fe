@@ -7,6 +7,24 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <!-- Bottone fluttuante per attivare la vista 3D inclinata -->
+    <button
+      id="btn-3d"
+      style="
+        position: absolute;
+        top: 1rem;
+        right: 5rem;
+        z-index: 10;
+        padding: 0.5rem 1rem;
+        cursor: pointer;
+        border: 1px solid #cbd5e1;
+        background: white;
+        border-radius: 6px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      "
+    >
+      Vista 3D
+    </button>
     <div id="map"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
