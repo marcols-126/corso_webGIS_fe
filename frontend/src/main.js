@@ -3,10 +3,6 @@ import maplibregl from "maplibre-gl";
 // Il suo CSS, fondamentale per i controlli (zoom, scala, popup)
 import "maplibre-gl/dist/maplibre-gl.css";
 
-// Path al GeoJSON dei POI. ?url è la sintassi di Vite per ottenere
-// un URL da poter passare come 'data' a una source MapLibre.
-import poiUrl from "./data/poi-padova.geojson?url";
-
 // ATTENZIONE: in MapLibre le coordinate sono [longitudine, latitudine].
 // Esattamente l'opposto di Leaflet. Trabocchetto numero 2 del corso.
 // Style raster MapLibre che usa i tile OpenStreetMap.
@@ -47,17 +43,52 @@ map.on("load", () => {
   // Diciamo a MapLibre "questo dato è un GeoJSON, prendilo da quell'URL".
   // promoteId: "id" promuove il campo top-level "id" delle Feature
   // a chiave del feature-state — ci servirà nel V7 per l'hover.
-  map.addSource("poi", {
-    type: "geojson",
-    data: poiUrl,
-    generateId: true,
+  // ===========================================================================
+  // QUARTIERI — raster WMS dal nostro GeoServer
+  // ===========================================================================
+  map.addSource("quartieri-wms", {
+    type: "raster",
+    tiles: [
+      "/geoserver/padova/wms" +
+        "?service=WMS&version=1.3.0&request=GetMap" +
+        "&layers=padova:quartieri" +
+        "&bbox={bbox-epsg-3857}" +
+        "&crs=EPSG:3857" +
+        "&width=256&height=256" +
+        "&format=image/png&transparent=true",
+    ],
+    tileSize: 256,
+  });
+
+  map.addLayer({
+    id: "quartieri-wms",
+    type: "raster",
+    source: "quartieri-wms",
+    paint: {
+      "raster-opacity": 0.5,
+    },
+  });
+  // ===========================================================================
+  // POI — vector tiles MVT dal nostro GeoServer
+  // ===========================================================================
+  map.addSource("poi-vt", {
+    type: "vector",
+    tiles: [
+      `${window.location.origin}/geoserver/gwc/service/tms/1.0.0/` +
+        `padova:poi@EPSG:900913@pbf/{z}/{x}/{y}.pbf`,
+    ],
+    scheme: "tms",
+    minzoom: 0,
+    maxzoom: 22,
+    promoteId: "id",
   });
 
   // === LAYER: la rappresentazione visiva (cerchi data-driven) ===
   map.addLayer({
     id: "poi-circle",
     type: "circle",
-    source: "poi",
+    source: "poi-vt",
+    "source-layer": "poi",
     paint: {
       // Raggio cresce con lo zoom (interpolate lineare)
       // A zoom 10 → raggio 4. A zoom 14 → 8. A zoom 18 → 16. Valori intermedi interpolati.
@@ -108,19 +139,28 @@ map.on("load", () => {
 
   map.on("mousemove", "poi-circle", (e) => {
     if (hoveredId !== null) {
-      map.setFeatureState({ source: "poi", id: hoveredId }, { hover: false });
+      map.setFeatureState(
+        { source: "poi-vt", sourceLayer: "poi", id: hoveredId },
+        { hover: false },
+      );
     }
 
     hoveredId = e.features[0].id;
 
-    map.setFeatureState({ source: "poi", id: hoveredId }, { hover: true });
+    map.setFeatureState(
+      { source: "poi-vt", sourceLayer: "poi", id: hoveredId },
+      { hover: true },
+    );
   });
 
   map.on("mouseleave", "poi-circle", () => {
     map.getCanvas().style.cursor = "";
 
     if (hoveredId !== null) {
-      map.setFeatureState({ source: "poi", id: hoveredId }, { hover: false });
+      map.setFeatureState(
+        { source: "poi-vt", sourceLayer: "poi", id: hoveredId },
+        { hover: false },
+      );
     }
 
     hoveredId = null;
